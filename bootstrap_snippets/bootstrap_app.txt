@@ -1,0 +1,3 @@
+// Di bootstrap/app.php, di dalam ->withMiddleware(function (Middleware $middleware) { ... })
+// tambahkan baris ini (webhook berasal dari server Xendit, bukan formulir, jadi bebas CSRF):
+$middleware->validateCsrfTokens(except: ['webhook/*']);
