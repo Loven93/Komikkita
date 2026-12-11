@@ -1,99 +1,239 @@
-# KomikKita — Panduan Pemasangan Langkah demi Langkah
+# KomikKita
 
-Paket ini adalah **overlay**: berisi hanya file milik KomikKita (migrasi, model, service, controller, view, rute).
-Kamu menempelkannya ke proyek Laravel 13 baru. Kode sudah lolos `php -l` dan logika inti lulus 11 uji PHP murni,
-tetapi **belum pernah dijalankan di dalam Laravel** (lingkungan pembuatnya tidak bisa mengunduh Composer package).
-Jalankan langkah 7 untuk memastikan semuanya benar di komputermu.
+Web pembaca komik (manga, manhwa, manhua) dengan langganan **Pro bebas iklan**. Pembayaran memakai
+**Virtual Account** dan **QRIS** lewat Xendit, dan status Pro aktif otomatis setelah _webhook_ pembayaran diterima.
 
-## Langkah 1 — Siapkan lingkungan (Laragon)
-1. Pastikan PHP >= 8.3, Composer, dan PostgreSQL aktif (Laragon > Start All).
-2. Aktifkan ekstensi `pdo_pgsql` dan `pgsql` di php.ini (Laragon: Menu > PHP > Extensions).
-3. Buat database kosong bernama `komikkita` (pgAdmin atau `createdb komikkita`).
+Proyek praktikum Rekayasa Perangkat Lunak, Teknik Informatika, Universitas PGRI Delta Sidoarjo.
+Dikembangkan dengan metode Waterfall.
 
-## Langkah 2 — Buat proyek Laravel
+## Fitur
+
+| Untuk         | Fitur                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| Pembaca       | Katalog dan pencarian komik, filter tipe, tab Rekomendasi dan Rank (harian, mingguan, all time), halaman baca |
+| Pengguna Free | Registrasi, membaca dengan iklan simulasi                                                                     |
+| Pengguna Pro  | Membaca tanpa iklan, status dan riwayat langganan di profil                                                   |
+| Pembayaran    | 4 paket (Harian, Mingguan, Bulanan, Tahunan), checkout VA bank atau QRIS, status diperbarui otomatis          |
+| Administrator | Dasbor, kelola komik dan chapter, kelola paket, pantau transaksi dengan filter status                         |
+| Sistem        | Webhook terverifikasi token, anti-kirim-ganda (idempoten), kedaluwarsa langganan otomatis lewat scheduler     |
+
+## Teknologi
+
+Laravel 13 (PHP 8.3+), PostgreSQL, Blade, Bootstrap 5, Xendit (mode sandbox).
+
+## Paket langganan
+
+| Paket    | Harga      | Durasi   |
+| -------- | ---------- | -------- |
+| Harian   | Rp 1.200   | 1 hari   |
+| Mingguan | Rp 8.000   | 7 hari   |
+| Bulanan  | Rp 36.000  | 30 hari  |
+| Tahunan  | Rp 360.000 | 365 hari |
+
+---
+
+## Cara memasang (dari nol)
+
+### Prasyarat
+
+- PHP 8.3 atau lebih baru dengan ekstensi `pdo_pgsql` dan `pgsql` aktif
+- Composer
+- PostgreSQL
+- Git
+
+Memakai Laragon? Jalankan **Start All**, lalu aktifkan ekstensi lewat menu PHP → Extensions.
+
+### Langkah 1: Ambil kode
+
+```bash
+git clone https://github.com/Loven93/Komikkita.git
+cd Komikkita
 ```
-composer create-project laravel/laravel komikkita
-cd komikkita
+
+### Langkah 2: Pasang dependensi
+
+```bash
+composer install
 ```
 
-## Langkah 3 — Tempel file paket ini
-Salin isi folder paket (app, config, database, resources, routes, tests) ke dalam proyek, **timpa jika ditanya**
-(yang tertimpa hanya `routes/web.php` dan `database/seeders/DatabaseSeeder.php`).
+### Langkah 3: Siapkan file `.env`
 
-## Langkah 4 — Atur konfigurasi
-1. Buka `bootstrap_snippets/env_tambahan.txt`, salin isinya ke `.env` (ganti password PostgreSQL).
-2. Buka `bootstrap_snippets/bootstrap_app.txt`, tambahkan satu baris ke `bootstrap/app.php`
-   di dalam `->withMiddleware(...)`. Ini membebaskan `/webhook/*` dari CSRF.
-3. Buka `bootstrap_snippets/routes_console.txt`, tempel ke bagian bawah `routes/console.php`
-   (menjadwalkan `komikkita:expire` tiap menit).
-
-## Langkah 5 — Bangun database
+```bash
+cp .env.example .env
+php artisan key:generate
 ```
-php artisan migrate
-php artisan db:seed
+
+Di Windows (CMD) pakai `copy .env.example .env`.
+
+### Langkah 4: Buat database
+
+Buat database kosong bernama `komikkita` lewat pgAdmin, atau:
+
+```bash
+createdb -U postgres komikkita
+```
+
+### Langkah 5: Isi konfigurasi `.env`
+
+Buka `.env`, lalu atur bagian berikut:
+
+```dotenv
+APP_TIMEZONE=Asia/Jakarta
+
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=komikkita
+DB_USERNAME=postgres
+DB_PASSWORD=isi_password_postgres_kamu
+
+# 'fake' = simulator pembayaran lokal (untuk demo), 'xendit' = API Xendit sandbox
+PAYMENT_DRIVER=fake
+PAYMENT_TTL_MINUTES=60
+KOMIKKITA_PUBLIC_URL=http://127.0.0.1:8000
+XENDIT_SECRET_KEY=
+XENDIT_CALLBACK_TOKEN=rahasia123
+```
+
+Nama database di `DB_DATABASE` harus sama persis dengan yang kamu buat (PostgreSQL membedakan huruf besar dan kecil bila dibuat dengan tanda kutip).
+
+### Langkah 6: Bangun database dan data contoh
+
+```bash
+php artisan migrate --seed
 php artisan storage:link
 ```
-Seeder membuat 4 paket (Rp 1.200 / 8.000 / 36.000 / 360.000), tiga komik contoh, dan admin
-`admin@komikkita.test` / `password`.
 
-## Langkah 6 — Jalankan
-```
+Seeder membuat 4 paket, 6 komik contoh, dan satu akun administrator.
+
+### Langkah 7: Jalankan aplikasi
+
+Buka **dua terminal**.
+
+Terminal 1, server web:
+
+```bash
 php artisan serve
-php artisan schedule:work      # terminal kedua: menjalankan kedaluwarsa otomatis
 ```
+
+Terminal 2, penjadwal (menurunkan Pro yang sudah habis dan menandai transaksi kedaluwarsa):
+
+```bash
+php artisan schedule:work
+```
+
 Buka http://127.0.0.1:8000.
 
-## Langkah 7 — Uji alur utama (mode demo, tanpa Xendit)
-Dengan `PAYMENT_DRIVER=fake`:
-1. Daftar akun baru (role Free). Buka komik, baca chapter: **iklan tampil** (KF-02).
-2. Menu Paket Pro > Pilih > coba "Buat tagihan" tanpa memilih metode: muncul pesan wajib (KF-04).
-3. Pilih VA (BCA) atau QRIS > halaman instruksi tampil nomor VA / kode QR (KF-05).
-4. Klik "Simulasikan pembayaran": status berubah jadi berhasil, badge menjadi PRO, iklan hilang (KF-06, KF-07).
-5. Profil menampilkan masa berlaku dan riwayat (KF-08).
-6. Masuk sebagai admin: dasbor, kelola komik/chapter/paket, daftar transaksi dengan filter status (KF-10).
-7. Uji kedaluwarsa (KF-09): ubah `end_date` langganan jadi masa lalu lewat pgAdmin lalu `php artisan komikkita:expire`.
-   Role kembali Free dan transaksi pending yang lewat `expired_at` menjadi `expire`.
+---
 
-## Langkah 8 — Uji keamanan webhook (Black Box Testing, Tabel 2.1)
-Isi `XENDIT_CALLBACK_TOKEN=rahasia123` di `.env`, lalu (ganti KK-... dengan order_id dari halaman profil):
+## Akun bawaan
+
+| Peran         | Email                  | Kata sandi |
+| ------------- | ---------------------- | ---------- |
+| Administrator | `admin@komikkita.test` | `password` |
+
+Ganti kata sandi ini sebelum aplikasi diperlihatkan ke orang lain.
+Pendaftaran lewat halaman Daftar selalu menghasilkan akun Free. Untuk menjadikan akun lain admin:
+
+```bash
+php artisan tinker
 ```
+
+```php
+\App\Models\User::where('email','emailkamu@contoh.com')->update(['is_admin'=>true]);
+```
+
+---
+
+## Cara mencoba alur utama (mode demo)
+
+Dengan `PAYMENT_DRIVER=fake`, seluruh alur bisa dicoba tanpa Xendit.
+
+1. Daftar akun baru (Free), buka satu komik, lalu baca chapter. **Iklan tampil.**
+2. Buka **Premium**, pilih satu paket, lalu klik "Buat tagihan" tanpa memilih metode. Muncul pesan wajib pilih metode.
+3. Pilih **Virtual Account** (pilih bank) atau **QRIS**. Halaman instruksi menampilkan nomor VA atau kode QR.
+4. Klik **Simulasikan pembayaran (mode demo)**. Halaman berubah menjadi "Pembayaran berhasil", akun menjadi **PRO**.
+5. Baca chapter lagi. **Iklan hilang.** Cek menu Profil untuk masa berlaku dan riwayat.
+6. Masuk sebagai admin, lalu coba dasbor, kelola komik, kelola paket, dan daftar transaksi.
+7. Uji kedaluwarsa: ubah `end_date` langganan ke masa lalu di pgAdmin, lalu jalankan `php artisan komikkita:expire`. Role kembali Free.
+
+## Menguji keamanan webhook
+
+Pastikan `XENDIT_CALLBACK_TOKEN=rahasia123` di `.env`, lalu `php artisan config:clear`.
+Ganti `KK-...` dengan order_id transaksi pending (lihat di Profil).
+
+```bash
 # Token valid -> {"status":"activated"}
-curl -X POST http://127.0.0.1:8000/webhook/xendit -H "x-callback-token: rahasia123" -H "webhook-id: w1" \
-  -H "Content-Type: application/json" -d '{"payment_id":"p1","external_id":"KK-...","amount":8000}'
-
-# Kirim ulang (idempotensi) -> {"status":"duplicate"}, masa berlaku TIDAK bertambah
-# (ulangi perintah yang sama persis)
-
-# Token palsu -> HTTP 401, tercatat di webhook_logs dengan token_valid = false
-curl -i -X POST http://127.0.0.1:8000/webhook/xendit -H "x-callback-token: salah" \
-  -H "Content-Type: application/json" -d '{"payment_id":"p2","external_id":"KK-...","amount":8000}'
+curl -X POST http://127.0.0.1:8000/webhook/xendit \
+  -H "x-callback-token: rahasia123" -H "webhook-id: w1" -H "Content-Type: application/json" \
+  -d '{"payment_id":"p1","external_id":"KK-...","amount":8000}'
 ```
-Uji juga nominal berbeda (`"amount":1`): hasilnya `amount_mismatch`, transaksi tetap pending.
 
-## Langkah 9 — Beralih ke Xendit sandbox (opsional, setelah demo jalan)
-1. Daftar akun Xendit, ambil Secret Key mode Test dan atur Callback Token di Dashboard.
-2. Jalankan tunnel (mis. `ngrok http 8000`), isi `KOMIKKITA_PUBLIC_URL` dengan URL publiknya.
-3. Di Dashboard > Webhooks, arahkan callback VA dan QRIS ke `https://URL-PUBLIK/webhook/xendit`.
-4. Ubah `.env`: `PAYMENT_DRIVER=xendit`, isi `XENDIT_SECRET_KEY` dan `XENDIT_CALLBACK_TOKEN`, lalu `php artisan config:clear`.
-5. **Penting:** `XenditGateway` memakai endpoint per-kanal (Fixed VA dan QR Codes). Dokumentasi Xendit menyebutnya
-   jalur *legacy* dan mengarahkan integrasi baru ke Payments API v3 (`POST /v3/payment_requests`).
-   Cocokkan nama field dan bentuk payload webhook dengan akunmu; hanya `XenditGateway.php` dan
-   `WebhookProcessor::isPaidEvent/orderIdFrom` yang mungkin perlu disesuaikan.
+| Uji             | Cara                      | Hasil yang benar                                                  |
+| --------------- | ------------------------- | ----------------------------------------------------------------- |
+| Token valid     | perintah di atas          | `activated`, akun menjadi Pro                                     |
+| Kirim ulang     | ulangi perintah yang sama | `duplicate`, masa berlaku tidak bertambah                         |
+| Token palsu     | ganti token jadi `salah`  | HTTP 401, tercatat di `webhook_logs` dengan `token_valid = false` |
+| Nominal berbeda | ganti `"amount":1`        | `amount_mismatch`, transaksi tetap pending                        |
 
-## Peta file terhadap laporan (Bab 3)
-| Bab 3 | File |
-|---|---|
-| Tabel 3.6–3.13 (kamus data) | `database/migrations/*`, `app/Models/*` |
-| `PaymentService`, `SubscriptionService` (Gambar 3.1) | `app/Services/*` |
-| `WebhookController` + `webhook_logs` | `app/Http/Controllers/WebhookController.php` |
-| Aturan bisnis 1–5 (3.3.8) | `SubscriptionPeriod`, `SubscriptionService::activate/expireDue` |
-| Scheduler | `app/Console/Commands/ExpireCommand.php` |
-| Tabel 3.14 (14 layar) | `resources/views/*` |
+---
 
-## Uji otomatis
-`php tests/run_logic.php` (PHP murni) atau `php artisan test` (membutuhkan PHPUnit bawaan Laravel).
+## Memakai Xendit sandbox (opsional)
 
-## Tambahan v2 — desain katalog baru
-Setelah menimpa file, jalankan `php artisan migrate` (migrasi 000007: kolom `comics.rating` dan tabel `comic_views`).
-Untuk memuat ulang data contoh yang sudah ada: `php artisan migrate:fresh --seed`.
-Tab Rank memakai jumlah pembukaan chapter (`comic_views`) dalam 1 hari, 7 hari, atau seluruh waktu.
+1. Daftar di Xendit dan ambil **Secret Key** mode Test. Atur **Callback Token** di Dashboard.
+2. Jalankan tunnel agar Xendit bisa menjangkau komputermu, misalnya `ngrok http 8000`.
+3. Isi `KOMIKKITA_PUBLIC_URL` dengan URL publik dari tunnel.
+4. Di Dashboard Xendit, arahkan callback VA dan QRIS ke `https://URL-PUBLIK/webhook/xendit`.
+5. Ubah `.env`:
+    ```dotenv
+    PAYMENT_DRIVER=xendit
+    XENDIT_SECRET_KEY=xnd_development_...
+    XENDIT_CALLBACK_TOKEN=token_yang_sama_dengan_di_dashboard
+    ```
+6. Jalankan `php artisan config:clear`.
+
+Catatan: `app/Services/Gateways/XenditGateway.php` memakai endpoint per-kanal (Fixed VA dan QR Codes).
+Xendit menyebutnya jalur _legacy_ dan mengarahkan integrasi baru ke Payments API v3.
+Cocokkan nama field dan bentuk payload webhook dengan akun sandbox kamu.
+
+---
+
+## Masalah umum
+
+| Gejala                                         | Penyebab dan solusi                                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `could not find driver`                        | Ekstensi `pdo_pgsql` belum aktif di `php.ini`. Aktifkan lalu restart server.                                                                     |
+| `password authentication failed`               | `DB_PASSWORD` di `.env` salah.                                                                                                                   |
+| `database "..." does not exist`                | Nama di `DB_DATABASE` tidak sama persis dengan database yang dibuat.                                                                             |
+| Gambar sampul atau halaman tidak muncul        | Jalankan `php artisan storage:link`.                                                                                                             |
+| Webhook ditolak `419`                          | Baris `$middleware->validateCsrfTokens(except: ['webhook/*']);` belum ada di `bootstrap/app.php`.                                                |
+| Jam di layar selisih 7 jam                     | `APP_TIMEZONE=Asia/Jakarta` belum ada di `.env`. Jalankan `php artisan config:clear`.                                                            |
+| Pro tidak turun setelah masa habis             | `php artisan schedule:work` belum berjalan. Benefit iklan tetap berhenti tepat di `end_date`, tetapi kolom role baru turun saat scheduler jalan. |
+| Setelah `migrate:fresh` tidak bisa login admin | `migrate:fresh` menghapus semua data. Jalankan `php artisan db:seed`.                                                                            |
+| Perubahan `.env` tidak terbaca                 | Jalankan `php artisan config:clear`.                                                                                                             |
+
+## Struktur penting
+
+```
+app/Services/PaymentService.php        membuat transaksi dan kode bayar
+app/Services/SubscriptionService.php   aktivasi Pro, perpanjangan, kedaluwarsa
+app/Services/WebhookProcessor.php      membaca dan memproses isi webhook
+app/Services/Gateways/                 FakeGateway (demo) dan XenditGateway
+app/Http/Controllers/WebhookController.php   verifikasi token dan pencatatan log
+app/Console/Commands/ExpireCommand.php       perintah komikkita:expire
+database/migrations/                   struktur tabel (PostgreSQL)
+resources/views/                       tampilan Blade
+routes/web.php                         seluruh rute
+config/komikkita.php                   pengaturan pembayaran
+```
+
+## Pengujian
+
+```bash
+php tests/run_logic.php      # uji logika perpanjangan dan parsing webhook (PHP murni)
+php artisan test             # uji bawaan Laravel
+```
+
+## Di luar cakupan
+
+Pengembalian dana (_refund_), reset kata sandi, dan verifikasi email belum tersedia pada versi praktikum ini.
