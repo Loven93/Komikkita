@@ -1,4 +1,0 @@
-// Tambahkan di bagian bawah routes/console.php
-use Illuminate\Support\Facades\Schedule;
-
-Schedule::command('komikkita:expire')->everyMinute();
